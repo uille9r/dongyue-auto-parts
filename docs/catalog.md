@@ -11,3 +11,5 @@ Synthetic example for integration tests.
 ```
 
 Search for DEMO-001 and demo001. Both should return the same record. Selecting it twice should update the quantity in one quote line. Test invalid email, delivery failure and successful receipt before release.
+
+See [API integration](API.md) for the HTTP routes, filters and quotation flow.

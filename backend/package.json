@@ -1,0 +1,15 @@
+{
+  "name": "dongyue-auto-parts-backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "demo:catalog": "node tools/demo-catalog.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "nodemailer": "10.4.0"
+  }
+}

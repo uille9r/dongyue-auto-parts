@@ -17,3 +17,11 @@ data/raw/
 uploads/
 .DS_Store
 Thumbs.db
+!backend/.env.example
+state/
+demo-data/
+__pycache__/
+data/images/
+data/reports/
+data/sample-products.json
+data/sample-selection.json
