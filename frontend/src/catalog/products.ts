@@ -13,25 +13,49 @@ function strings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every(item => typeof item === 'string')
 }
 
-function isProduct(row: Partial<Product>): row is Product {
-  return !!row && typeof row.id === 'string' && !!row.id &&
+function isProduct(value: unknown): value is Product {
+  if (!value || typeof value !== 'object') return false
+  const row = value as Partial<Product>
+  return typeof row.id === 'string' && !!row.id &&
     typeof row.name === 'string' && typeof row.category === 'string' &&
     strings(row.references) && strings(row.makes) &&
     (row.image === null || typeof row.image === 'string')
 }
 
-// VITE_CATALOG_URL can point to a reviewed API returning the docs/catalog.md records.
+function parseProducts(rows: unknown, responseUrl: string): Product[] {
+  if (!Array.isArray(rows) || !rows.every(isProduct)) throw new Error('Invalid catalog')
+  return rows.map(product => {
+    if (!product.image) return product
+    const image = new URL(product.image, responseUrl)
+    return { ...product, image: ['https:', 'http:'].includes(image.protocol) ? image.href : null }
+  })
+}
+
 export async function loadCatalog(signal: AbortSignal): Promise<Product[]> {
   const url = import.meta.env.VITE_CATALOG_URL
   if (!url) return []
-  const response = await fetch(url, { signal })
-  if (!response.ok) throw new Error('Catalog unavailable')
-  const rows: unknown = await response.json()
-  if (!Array.isArray(rows) || !rows.every(isProduct) ||
-      new Set(rows.map(item => item.id)).size !== rows.length) {
-    throw new Error('Invalid catalog')
+  const endpoint = new URL(url, window.location.href)
+  const products = new Map<string, Product>()
+  for (let page = 1; ; page++) {
+    // Local preview data is a plain JSON array and needs no pagination parameters.
+    const request = new URL(endpoint)
+    if (!request.pathname.endsWith('.json')) {
+      request.searchParams.set('page', String(page))
+      request.searchParams.set('pageSize', '100')
+    }
+    const response = await fetch(request, { signal })
+    if (!response.ok) throw new Error('Catalog unavailable')
+    const data = await response.json()
+    if (page === 1 && Array.isArray(data)) return parseProducts(data, response.url)
+    if (data?.page !== page || !Number.isSafeInteger(data.total) || data.total < 0) {
+      throw new Error('Invalid catalog page')
+    }
+    const rows = parseProducts(data.products, response.url)
+    const previousSize = products.size
+    rows.forEach(product => products.set(product.id, product))
+    if (products.size >= data.total) return [...products.values()]
+    if (products.size === previousSize) throw new Error('Incomplete catalog')
   }
-  return rows
 }
 
 export function useCatalog() {

@@ -4,6 +4,7 @@ import CatalogDialog, { type Panel } from './catalog/CatalogDialog'
 import { emptyFilters, useCatalog, type Product } from './catalog/products'
 import { useQuote, validQuantity } from './catalog/quote'
 import Company from './components/Company'
+import Footer from './components/Footer'
 import SiteHeader from './components/SiteHeader'
 import VehicleMakes from './components/VehicleMakes'
 import type { Destination } from './navigation'
@@ -65,6 +66,7 @@ export default function App() {
         <Company />
         <VehicleMakes makes={makes} products={catalog.products} onChoose={browseMake} />
       </HomePage>
+      <Footer onNavigate={navigate} />
       {panel && (
         <CatalogDialog panel={panel} quote={quote} selected={selected} add={add}
           options={panel === 'makes' ? makes : categories} choose={choose} close={() => setPanel(null)} />
