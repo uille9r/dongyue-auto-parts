@@ -1,0 +1,155 @@
+.catalog-dialog {
+  width: min(610px, 94vw);
+  max-width: 94vw;
+  max-height: 90svh;
+  color: var(--navy);
+  border: none;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+
+.catalog-dialog::backdrop { background: #061628a8; }
+.catalog-dialog.details { width: min(960px, 94vw); }
+.panel { padding: clamp(22px, 3.8vw, 42px); overflow-wrap: anywhere; }
+.details .panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(22px, 4vw, 64px);
+}
+
+.details .panel:not(:has(.detail-photo)) { grid-template-columns: 1fr; }
+
+.detail-photo {
+  width: 100%;
+  height: 340px;
+  object-fit: contain;
+}
+
+.close-panel {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  border: 1px solid var(--stroke);
+  background: white;
+}
+
+.close-panel:hover { background: var(--paper); }
+.panel h2 { font-size: clamp(30px, 3vw, 44px); padding-right: 35px; outline: none; }
+.panel p { font-size: 15px; color: var(--secondary); margin-block: 12px 18px; }
+.panel dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 14px 20px;
+  margin: 24px 0;
+  padding-block: 20px;
+  border-block: 1px solid var(--stroke);
+  font-size: 14px;
+}
+
+.panel dt { color: var(--secondary); }
+.panel dd { margin: 0; font-weight: 620; }
+.panel .btn { width: 100%; margin-top: 20px; }
+.panel .btn:disabled { opacity: .55; cursor: not-allowed; }
+.quantity { display: grid; gap: 5px; font-size: 14px; font-weight: 560; }
+.quantity input { max-width: 105px; min-height: 42px; font-size: 16px; }
+.quantity input[aria-invalid=true] { border-color: #ab2727; }
+.quantity small { color: #ab2727; }
+.choices { margin-top: 26px; }
+.choices button, .quote-line {
+  width: 100%;
+  border-top: 1px solid var(--stroke);
+  padding-block: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.choices button:hover { color: var(--blue); }
+.quote-line {
+  display: grid;
+  grid-template-columns: 1fr 90px auto;
+  gap: 12px;
+  color: var(--secondary);
+  font-size: 14px;
+}
+
+.quote-line strong { display: block; font-size: 17px; color: var(--navy); }
+.quote-line .text-action { padding: 0; }
+
+.panel .inquiry-step {
+  margin: 0 46px 10px 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--blue);
+}
+
+.inquiry-mode, .inquiry-feedback:not(:empty) {
+  padding: 10px 12px;
+  border-left: 3px solid var(--blue);
+  background: var(--paper);
+}
+
+.inquiry-summary {
+  margin: 20px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.inquiry-summary li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.inquiry-summary li span + span { flex-shrink: 0; }
+
+.inquiry-form fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+
+.inquiry-field { display: grid; gap: 5px; align-content: start; font-size: 14px; font-weight: 560; }
+.inquiry-field:first-child, .inquiry-field:last-child { grid-column: 1 / -1; }
+.inquiry-field label span { color: var(--secondary); font-weight: 400; }
+.inquiry-field input, .inquiry-field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--navy);
+  font: inherit;
+  font-size: 16px;
+}
+
+.inquiry-field textarea { resize: vertical; }
+.inquiry-field [aria-invalid=true] { border-color: #ab2727; }
+.inquiry-field small { color: #ab2727; }
+.inquiry-feedback:not(:empty) { margin-top: 14px; font-size: 14px; }
+.close-panel:disabled { opacity: .55; cursor: wait; }
+
+@media (width < 450px) {
+  .inquiry-form fieldset { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (width < 700px) {
+  .details .panel { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .detail-photo { height: min(25svh, 210px); margin-top: 24px; }
+  .panel dl { font-size: 13px; margin: 16px 0; padding-block: 14px; gap: 9px 12px; }
+  .quote-line { grid-template-columns: 1fr 80px; gap: 5px 10px; }
+  .quote-line .text-action { justify-self: start; }
+}
