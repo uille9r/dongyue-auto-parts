@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Catalog from './catalog/Catalog'
 import CatalogDialog, { type Panel } from './catalog/CatalogDialog'
+import ReferencePrices from './catalog/ReferencePrices'
 import { emptyFilters, useCatalog, type Product } from './catalog/products'
 import { useQuote, validQuantity } from './catalog/quote'
 import Company from './components/Company'
@@ -63,6 +64,7 @@ export default function App() {
       <HomePage onNavigate={navigate}>
         <Catalog {...catalog} categories={categories} makes={makes} filters={filters}
           setFilters={setFilters} onDetails={setPanel} onAdd={add} />
+        <ReferencePrices />
         <Company />
         <VehicleMakes makes={makes} products={catalog.products} onChoose={browseMake} />
       </HomePage>
