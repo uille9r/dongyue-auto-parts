@@ -12,6 +12,7 @@ const categoryLabels = {
 
 const normalize = (value) => value.normalize('NFKC').trim().toLowerCase();
 const compact = (value) => normalize(value).toUpperCase().replace(/[^A-Z0-9]/g, '');
+const imagePath = (file) => file ? '/api/images/' + file : null;
 
 function product(row, detail = false) {
   const result = {
@@ -21,7 +22,7 @@ function product(row, detail = false) {
     categoryId: row.category,
     makes: JSON.parse(row.makes),
     references: JSON.parse(row.numbers),
-    image: row.image ? '/api/images/' + row.image : null,
+    image: imagePath(row.image),
   };
   if (detail) result.fitmentSource = JSON.parse(row.fitment);
   return result;
@@ -31,11 +32,25 @@ export function openCatalog(path) {
   const db = new DatabaseSync(path, { readOnly: true });
   const byId = db.prepare('SELECT * FROM products WHERE id = ?');
   const makes = db.prepare('SELECT DISTINCT make FROM product_makes ORDER BY make');
+  // Prefer a photo specific to one make. Use the same tie-breakers as the unfiltered catalog.
+  const brandPhotos = db.prepare(`
+    WITH ranked AS (
+      SELECT m.make, p.image, ROW_NUMBER() OVER (
+        PARTITION BY m.make
+        ORDER BY p.image IS NULL, json_array_length(p.makes), p.category, p.id
+      ) AS position
+      FROM product_makes m JOIN products p ON p.id = m.product_id
+    )
+    SELECT make, image FROM ranked WHERE position = 1 ORDER BY make
+  `);
   const categories = db.prepare('SELECT DISTINCT category FROM products ORDER BY category');
   return {
     get(id) {
       const row = byId.get(id);
       return row ? product(row, true) : null;
+    },
+    brands() {
+      return { brands: brandPhotos.all().map(({ make, image }) => ({ name: make, image: imagePath(image) })) };
     },
     filters() {
       return {

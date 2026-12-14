@@ -39,6 +39,9 @@ test('catalog search, persistent quote list and idempotent inquiry', async (t) =
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), 'http://localhost:5173');
   assert.equal((await call('/api/products/filters')).body.makes[0], 'Example Make');
+  const gallery = await call('/api/brands');
+  assert.equal(gallery.status, 200);
+  assert.deepEqual(gallery.body, { brands: [{ name: 'Example Make', image: null }] });
   assert.equal((await call('/api/products?page=0')).status, 400);
   for (const query of ['DEMO-001', 'demo001', '000123', 'air%20intake', 'Example%20model']) {
     const list = await call('/api/products?category=air-intake-hose&make=Example%20Make&q=' + query);
@@ -88,4 +91,42 @@ test('catalog search, persistent quote list and idempotent inquiry', async (t) =
   assert.equal(delivered[0].payload.items[0].quantity, 5);
   assert.equal((await send(request)).body.notification, 'sent');
   assert.deepEqual((await call(line, { method: 'DELETE', headers })).body.items, []);
+});
+
+test('brand photos use the full catalog, with a stable choice for shared and missing images', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'dongyue-brands-'));
+  t.after(() => rm(directory, { recursive: true }));
+  makeDemoCatalog(directory);
+  const path = join(directory, 'catalog.sqlite');
+  const db = new DatabaseSync(path);
+  const shared = 'a'.repeat(32) + '.webp';
+  const single = 'b'.repeat(32) + '.webp';
+  try {
+    const insert = db.prepare('INSERT INTO products VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    const link = db.prepare('INSERT INTO product_makes VALUES (?, ?)');
+    const add = (id, makes, image) => {
+      insert.run(id, 'Hose', 'air-intake-hose', JSON.stringify(makes), '[]', '[]', image, 'hose');
+      for (const make of makes) link.run(id, make);
+    };
+    add('a', ['Alpha', 'Beta'], shared);
+    add('b', ['Alpha'], null);
+    add('c', ['Alpha'], single);
+    add('d', ['Alpha'], 'c'.repeat(32) + '.webp');
+  } finally {
+    db.close();
+  }
+  const catalog = openCatalog(path);
+  try {
+    const expected = [
+      { name: 'Alpha', image: '/api/images/' + single },
+      { name: 'Beta', image: '/api/images/' + shared },
+      { name: 'Example Make', image: null },
+    ];
+    assert.deepEqual(catalog.brands().brands, expected);
+    catalog.search({ q: 'hose', make: 'Alpha', category: '', page: 2, pageSize: 1 });
+    assert.deepEqual(catalog.brands().brands, expected);
+    assert.deepEqual(catalog.filters().makes, expected.map(brand => brand.name));
+  } finally {
+    catalog.close();
+  }
 });

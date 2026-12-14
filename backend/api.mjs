@@ -145,6 +145,10 @@ export function makeApi({ catalog, quotes, imageDirectory, origins = [], mailCon
         json(response, 200, { status: 'ok', inquiryMailConfigured: mailConfigured });
         return;
       }
+      if (method === 'GET' && pathname === '/api/brands') {
+        json(response, 200, catalog.brands());
+        return;
+      }
       if (method === 'GET' && pathname === '/api/products/filters') {
         json(response, 200, catalog.filters());
         return;

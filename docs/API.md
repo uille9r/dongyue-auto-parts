@@ -7,6 +7,7 @@
 | 请求 | 用途 | 参数或响应 |
 |---|---|---|
 | `GET /api/health` | 服务检查 | `{ status, inquiryMailConfigured }` |
+| `GET /api/brands` | 品牌卡片 | `{ brands: { name: string, image: string | null }[] }` |
 | `GET /api/products/filters` | 筛选选项 | `{ makes: string[], categories: { id, label }[] }` |
 | `GET /api/products` | 查询和筛选 | `q` 搜索 OEM、品名、品牌和原表车型信息，`make` 和 `category` 可同时使用 |
 | `GET /api/products/{id}` | 详情 | `{ product }`，详情附 `fitmentSource` 原表车型栏 |
@@ -24,6 +25,36 @@
 | `references` | 字符串数组 | OEM 交叉检索编号，保留前导零 |
 | `image` | 路径或 `null` | 卡片和详情共用图片 |
 | `fitmentSource` | 字符串数组 | 详情接口限定字段，来自客户表格原文 |
+
+## 品牌展示
+
+页面初始化时请求一次 `GET /api/brands`。接口返回完整目录的品牌，顺序与 `/api/products/filters` 的 `makes` 一致。品牌列表独立于产品目录的页码、搜索词和筛选条件。点击卡片时将 `name` 作为产品查询参数 `make`，从第 1 页开始加载。
+
+以下为模拟响应。
+
+```json
+{
+  "brands": [
+    { "name": "Example A", "image": "/api/images/0123456789abcdef0123456789abcdef.webp" },
+    { "name": "Example B", "image": null }
+  ]
+}
+```
+
+`image` 是该品牌适配产品的代表图。多品牌共用的产品可能出现在多个品牌卡片上。图片为空或加载失败时保留品牌名称和筛选入口。
+
+使用现有产品接口地址即可请求品牌图。跨域联调时，按响应地址解析图片路径。
+
+```ts
+const catalogUrl = new URL(import.meta.env.VITE_CATALOG_URL, window.location.href)
+const response = await fetch(new URL('/api/brands', catalogUrl))
+if (!response.ok) throw new Error('Brand gallery unavailable')
+const data: { brands: { name: string, image: string | null }[] } = await response.json()
+const brands = data.brands.map(({ name, image }) => ({
+  name,
+  image: image ? new URL(image, response.url).href : null,
+}))
+```
 
 ## 询价清单
 
