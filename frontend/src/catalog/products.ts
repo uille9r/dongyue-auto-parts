@@ -58,21 +58,46 @@ export async function getQuoteProduct(id: string, signal: AbortSignal) {
 }
 
 type Category = { id: string; label: string }
-type Source = { categories: Category[]; makes: string[]; local: Product[] }
+export interface BrandCard { make: string; images: string[] }
+
+export function buildBrandCards(makes: string[], products: Product[]): BrandCard[] {
+  return makes.map(make => ({
+    make,
+    images: [...new Set(products.filter(p => p.image && p.makes.includes(make)).map(p => p.image!))],
+  }))
+}
+
+async function loadBrandImages(url: URL, signal: AbortSignal) {
+  const response = await request(new URL('/api/brands', url), signal)
+  const images = new Map<string, string[]>()
+  for (const brand of response.data.brands) {
+    if (typeof brand?.name !== 'string' || typeof brand.image !== 'string' || !brand.image) continue
+    const image = new URL(brand.image, response.url)
+    if (['https:', 'http:'].includes(image.protocol)) images.set(brand.name, [image.href])
+  }
+  return images
+}
+
+type Source = { brandCards: BrandCard[]; categories: Category[]; makes: string[]; local: Product[] }
 
 async function loadSource(signal: AbortSignal): Promise<Source> {
   if (remote) {
-    const { data } = await request(childUrl('filters'), signal)
+    const [{ data }, images] = await Promise.all([
+      request(childUrl('filters'), signal),
+      loadBrandImages(remote, signal).catch(() => new Map<string, string[]>()),
+    ])
     if (!strings(data.makes) || !Array.isArray(data.categories) ||
         !data.categories.every((c: Category) => c && typeof c.id === 'string' && typeof c.label === 'string')) {
       throw new Error('Invalid catalog filters')
     }
-    return { categories: data.categories, makes: data.makes, local: [] }
+    const brandCards = data.makes.map((make: string) => ({ make, images: images.get(make) ?? [] }))
+    return { categories: data.categories, makes: data.makes, local: [], brandCards }
   }
   const result = endpoint && await request(endpoint, signal)
   const local = result ? parseProducts(result.data, result.url) : []
+  const makes = [...new Set(local.flatMap(p => p.makes))].sort()
   return {
-    local, makes: [...new Set(local.flatMap(p => p.makes))].sort(),
+    local, makes, brandCards: buildBrandCards(makes, local),
     categories: [...new Set(local.map(p => p.category))].map(label => ({ id: label, label })),
   }
 }
@@ -129,6 +154,6 @@ export function useCatalog(filters: Filters, page: number) {
     return () => controller.abort()
   }, [source, filters, page])
 
-  return { ...result, status, local: source?.local, categories: source?.categories.map(c => c.label) ?? [],
+  return { ...result, status, local: source?.local, brandCards: source?.brandCards ?? [], categories: source?.categories.map(c => c.label) ?? [],
     makes: source?.makes ?? [], retry() { setSource(null); setStatus('loading'); setAttempt(n => n + 1) } }
 }

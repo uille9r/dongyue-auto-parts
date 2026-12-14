@@ -1,26 +1,23 @@
 import { useState } from 'react'
-import type { Product } from '../catalog/products'
+import type { BrandCard } from '../catalog/products'
 import Icon from './Icon'
 import './VehicleMakes.css'
 
 interface VehicleMakesProps {
-  makes: string[]
-  products: Product[]
+  cards: BrandCard[]
   onChoose: (make: string) => void
 }
 
-export default function VehicleMakes({ makes, products, onChoose }: VehicleMakesProps) {
+export default function VehicleMakes({ cards, onChoose }: VehicleMakesProps) {
   const [missing, setMissing] = useState<Set<string>>(() => new Set())
-  if (!makes.length) return null
+  if (!cards.length) return null
 
   return (
     <section className="container vehicle-makes" aria-labelledby="vehicle-makes-title">
       <h2 id="vehicle-makes-title">Browse by vehicle make<span>.</span></h2>
       <ul className="vehicle-grid">
-        {makes.map(make => {
-          const product = products.find(item => item.makes.includes(make) &&
-            item.image && !missing.has(item.image))
-          const image = product?.image
+        {cards.map(({ make, images }) => {
+          const image = images.find(url => !missing.has(url))
 
           return (
             <li key={make}>
