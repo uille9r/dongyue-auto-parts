@@ -90,7 +90,7 @@ export default function App() {
           setFilters={setFilters} onDetails={setPanel} onAdd={add} />
         <ReferencePrices />
         <Company />
-        <VehicleMakes makes={makes} products={catalog.products} onChoose={browseMake} />
+        <VehicleMakes cards={catalog.brandCards} onChoose={browseMake} />
       </HomePage>
       <Footer onNavigate={navigate} />
       {panel && (
