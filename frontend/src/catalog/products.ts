@@ -31,68 +31,104 @@ function parseProducts(rows: unknown, responseUrl: string): Product[] {
   })
 }
 
-export async function loadCatalog(signal: AbortSignal): Promise<Product[]> {
-  const url = import.meta.env.VITE_CATALOG_URL
-  if (!url) return []
-  const endpoint = new URL(url, window.location.href)
-  const products = new Map<string, Product>()
-  for (let page = 1; ; page++) {
-    // Local preview data is a plain JSON array and needs no pagination parameters.
-    const request = new URL(endpoint)
-    if (!request.pathname.endsWith('.json')) {
-      request.searchParams.set('page', String(page))
-      request.searchParams.set('pageSize', '100')
+export const emptyFilters = { query: '', category: '', make: '' }
+export type Filters = typeof emptyFilters
+export const pageSize = 24
+const configuredUrl = import.meta.env.VITE_CATALOG_URL
+const endpoint = configuredUrl ? new URL(configuredUrl, window.location.href) : null
+const remote = endpoint && !endpoint.pathname.endsWith('.json') ? endpoint : null
+
+function childUrl(path: string) {
+  const url = new URL(remote!.href)
+  url.pathname = url.pathname.replace(/\/$/, '') + '/' + path
+  return url
+}
+
+async function request(url: URL, signal: AbortSignal) {
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw new Error('Catalog unavailable')
+  return { data: await response.json(), url: response.url }
+}
+
+export async function getQuoteProduct(id: string, signal: AbortSignal) {
+  if (!remote) return null
+  const result = await request(childUrl(encodeURIComponent(id)), signal)
+  const [product] = parseProducts([result.data.product], result.url)
+  return product.id === id ? product : null
+}
+
+type Category = { id: string; label: string }
+type Source = { categories: Category[]; makes: string[]; local: Product[] }
+
+async function loadSource(signal: AbortSignal): Promise<Source> {
+  if (remote) {
+    const { data } = await request(childUrl('filters'), signal)
+    if (!strings(data.makes) || !Array.isArray(data.categories) ||
+        !data.categories.every((c: Category) => c && typeof c.id === 'string' && typeof c.label === 'string')) {
+      throw new Error('Invalid catalog filters')
     }
-    const response = await fetch(request, { signal })
-    if (!response.ok) throw new Error('Catalog unavailable')
-    const data = await response.json()
-    if (page === 1 && Array.isArray(data)) return parseProducts(data, response.url)
-    if (data?.page !== page || !Number.isSafeInteger(data.total) || data.total < 0) {
-      throw new Error('Invalid catalog page')
-    }
-    const rows = parseProducts(data.products, response.url)
-    const previousSize = products.size
-    rows.forEach(product => products.set(product.id, product))
-    if (products.size >= data.total) return [...products.values()]
-    if (products.size === previousSize) throw new Error('Incomplete catalog')
+    return { categories: data.categories, makes: data.makes, local: [] }
+  }
+  const result = endpoint && await request(endpoint, signal)
+  const local = result ? parseProducts(result.data, result.url) : []
+  return {
+    local, makes: [...new Set(local.flatMap(p => p.makes))].sort(),
+    categories: [...new Set(local.map(p => p.category))].map(label => ({ id: label, label })),
   }
 }
 
-export function useCatalog() {
-  const [products, setProducts] = useState<Product[]>([])
+async function loadPage(source: Source, filters: Filters, page: number, signal: AbortSignal) {
+  if (remote) {
+    const url = new URL(remote.href)
+    const category = source.categories.find(c => c.label === filters.category)?.id
+    for (const [key, value] of Object.entries({ q: filters.query.trim(), make: filters.make,
+      category, page: String(page), pageSize: String(pageSize) })) {
+      if (value) url.searchParams.set(key, value)
+      else url.searchParams.delete(key)
+    }
+    const result = await request(url, signal)
+    const { total, products, page: returnedPage } = result.data
+    if (returnedPage !== page || !Number.isSafeInteger(total) || total < 0) throw new Error('Invalid page')
+    return { total: total as number, products: parseProducts(products, result.url) }
+  }
+  const compact = (s: string) => s.toLowerCase().replace(/[\s-]/g, '')
+  const terms = filters.query.trim().toLowerCase().split(/\s+/)
+  const matches = source.local.filter(p => {
+    const fields = [p.name, p.category, ...p.references, ...p.makes].map(compact)
+    return (!filters.category || p.category === filters.category) &&
+      (!filters.make || p.makes.includes(filters.make)) &&
+      (terms.every(term => fields.some(field => field.includes(compact(term)))) ||
+        p.references.some(ref => compact(ref).includes(compact(filters.query))))
+  })
+  return { total: matches.length, products: matches.slice((page - 1) * pageSize, page * pageSize) }
+}
+
+export function useCatalog(filters: Filters, page: number) {
+  const [source, setSource] = useState<Source | null>(null)
+  const [result, setResult] = useState<{ total: number; products: Product[] }>({ total: 0, products: [] })
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    loadCatalog(controller.signal).then(rows => {
-      if (controller.signal.aborted) return
-      setProducts(rows)
-      setStatus('ready')
-    }).catch(() => {
-      if (!controller.signal.aborted) setStatus('error')
-    })
+    loadSource(controller.signal).then(value => {
+      if (!controller.signal.aborted) setSource(value)
+    }).catch(() => { if (!controller.signal.aborted) setStatus('error') })
     return () => controller.abort()
   }, [attempt])
 
-  return {
-    products, status,
-    retry() {
-      setStatus('loading')
-      setAttempt(n => n + 1)
-    },
-  }
-}
+  useEffect(() => {
+    if (!source) return
+    const controller = new AbortController()
+    setStatus('loading')
+    loadPage(source, filters, page, controller.signal).then(value => {
+      if (!controller.signal.aborted) {
+        setResult(value)
+        setStatus('ready')
+      }
+    }).catch(() => { if (!controller.signal.aborted) setStatus('error') })
+    return () => controller.abort()
+  }, [source, filters, page])
 
-export const emptyFilters = { query: '', category: '', make: '' }
-export type Filters = typeof emptyFilters
-
-const normalize = (text: string) => text.toLowerCase().replace(/[\s‐‑–—-]/g, '')
-
-export function filterProducts(products: Product[], filters: Filters) {
-  const query = normalize(filters.query)
-  return products.filter(p =>
-    (!filters.category || filters.category === p.category) &&
-    (!filters.make || p.makes.includes(filters.make)) &&
-    [p.name, p.category, ...p.makes, ...p.references].some(field => normalize(field).includes(query))
-  )
+  return { ...result, status, local: source?.local, categories: source?.categories.map(c => c.label) ?? [],
+    makes: source?.makes ?? [], retry() { setSource(null); setStatus('loading'); setAttempt(n => n + 1) } }
 }

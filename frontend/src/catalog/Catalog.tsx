@@ -1,8 +1,10 @@
 import Icon from '../components/Icon'
-import { emptyFilters, filterProducts, type Filters, type Product, type useCatalog } from './products'
+import { emptyFilters, pageSize, type Filters, type Product, type useCatalog } from './products'
 import './catalog.css'
 
 type CatalogProps = ReturnType<typeof useCatalog> & {
+  page: number
+  setPage: (page: number) => void
   filters: Filters
   setFilters: (filters: Filters) => void
   categories: string[]
@@ -12,9 +14,16 @@ type CatalogProps = ReturnType<typeof useCatalog> & {
 }
 
 export default function Catalog({
-  products, status, retry, filters, setFilters, categories, makes, onDetails, onAdd,
+  products, total, page, setPage, status, retry, filters, setFilters, categories, makes, onDetails, onAdd,
 }: CatalogProps) {
-  const results = filterProducts(products, filters)
+  const pages = Math.ceil(total / pageSize)
+  const filtered = Boolean(filters.query || filters.category || filters.make)
+  function goToPage(next: number) {
+    setPage(next)
+    const section = document.getElementById('catalog')
+    section?.focus({ preventScroll: true })
+    section?.scrollIntoView({ block: 'start' })
+  }
 
   function clear() {
     setFilters(emptyFilters)
@@ -51,20 +60,20 @@ export default function Catalog({
       </div>
       <p role="status" className="result-count">
         {status === 'loading' ? 'Loading parts…' : status === 'error' ? 'Catalog unavailable.' :
-          <><strong>{results.length}</strong> {results.length === 1 ? 'part' : 'parts'} found</>}
+          <><strong>{total}</strong> {total === 1 ? 'part' : 'parts'} found</>}
       </p>
       {status === 'error' && <button className="btn" onClick={retry}>Try again</button>}
-      {status === 'ready' && !results.length && (
+      {status === 'ready' && !total && (
         <div className="no-results">
-          <h3>{products.length ? 'No matching parts' : 'No parts available'}</h3>
-          {products.length > 0 && <>
+          <h3>{filtered ? 'No matching parts' : 'No parts available'}</h3>
+          {filtered && <>
             <p>Check the OE number or try a different category or vehicle make.</p>
             <button className="text-action" onClick={clear}>Clear Filters</button>
           </>}
         </div>
       )}
       <div className="product-grid">
-        {results.map(product => (
+        {status === 'ready' && products.map(product => (
           <article key={product.id} className="part">
             <div className="part-photo">
               {product.image && <img src={product.image} alt={product.name} loading="lazy" />}
@@ -83,6 +92,11 @@ export default function Catalog({
           </article>
         ))}
       </div>
+      {status === 'ready' && pages > 1 && <nav className="catalog-pager" aria-label="Catalog pages">
+        <button className="text-action" disabled={page <= 1} onClick={() => goToPage(page - 1)}>Previous</button>
+        <span>Page {page} of {pages}</span>
+        <button className="text-action" disabled={page >= pages} onClick={() => goToPage(page + 1)}>Next</button>
+      </nav>}
     </section>
   )
 }
