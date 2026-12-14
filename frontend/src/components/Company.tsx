@@ -3,7 +3,7 @@ import Icon from './Icon'
 import { useTradeShows } from './tradeShows'
 import './Company.css'
 
-const imageBase = import.meta.env.VITE_HOME_IMAGE_BASE
+import { imageBase } from './homeImages'
 const mainTabs = [
   { id: 'overview', label: 'Company', file: 'company-en.png', alt: 'Display of Dongyue certificates and plaques' },
   { id: 'base', label: 'Production & R&D Base', file: 'base-selected.png', alt: 'Exterior of the Dongyue facility in Hefei' },
