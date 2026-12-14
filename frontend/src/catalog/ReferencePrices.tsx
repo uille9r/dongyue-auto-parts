@@ -1,5 +1,8 @@
 const storeUrl = 'https://hefeidongyue.1688.com/'
 
+const yuanPerDollar = 6.6701
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
 const standardHose = [[100, 499, 22], [500, 999, 20], [1000, null, 18]] as const
 const radiatorHose = [[500, 799, 20], [800, 999, 18], [1000, null, 16]] as const
 
@@ -17,7 +20,7 @@ export default function ReferencePrices() {
     <section className="container catalog" aria-labelledby="store-prices">
       <div className="catalog-heading">
         <h2 id="store-prices">1688 reference prices</h2>
-        <p>Domestic wholesale listing prices in CNY per piece. Confirm availability, export pricing and shipping separately.</p>
+        <p>Estimated USD per piece, converted at CNY 6.6701 per USD (Dec 4, 2026). Confirm availability, export pricing and shipping separately.</p>
       </div>
       <ul className="product-grid" style={{ listStyle: 'none', padding: 0 }}>
         {listings.map(({ name, reference, prices }) => (
@@ -26,7 +29,7 @@ export default function ReferencePrices() {
             <h3>{name}</h3>
             <ul>
               {prices.map(([min, max, price]) => (
-                <li key={min}>{max === null ? `${min}+` : `${min}–${max}`} pcs · CNY {price} / pc</li>
+                <li key={min}>{max === null ? `${min}+` : `${min}–${max}`} pcs · {usd.format(price / yuanPerDollar)} / pc</li>
               ))}
             </ul>
           </li>
