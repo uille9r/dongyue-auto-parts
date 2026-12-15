@@ -41,7 +41,6 @@ function Quantity({ initial, onChange }: {
 export default function CatalogDialog({ panel, quote, selected, options, choose, add, close }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [quantity, setQuantity] = useState(1)
-  const [busy, setBusy] = useState(false)
   const product = typeof panel === 'object' ? panel : null
   const total = product ? (quote.amounts[product.id] || 0) + quantity : 0
   useEffect(() => {
@@ -53,10 +52,9 @@ export default function CatalogDialog({ panel, quote, selected, options, choose,
   return (
     <dialog ref={dialog} className={product ? 'catalog-dialog details' : 'catalog-dialog'}
       aria-labelledby="panel-title" onClose={close}
-      onCancel={event => { if (busy) event.preventDefault() }}
-      onClick={event => { if (!busy && event.target === event.currentTarget) dialog.current?.close() }}>
+      onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
       <div className="panel">
-        <button className="close-panel" aria-label="Close dialog" disabled={busy} onClick={() => dialog.current?.close()}>
+        <button className="close-panel" aria-label="Close dialog" onClick={() => dialog.current?.close()}>
           <Icon name="close" />
         </button>
         {product?.image && <img className="detail-photo" src={product.image} alt={product.name} />}
@@ -83,7 +81,7 @@ export default function CatalogDialog({ panel, quote, selected, options, choose,
               {!options.length && <p>No options available.</p>}
             </div>
           )}
-          {panel === 'quote' && <InquiryForm selected={selected} quote={quote} busy={busy} setBusy={setBusy}
+          {panel === 'quote' && <InquiryForm selected={selected} quote={quote}
             browse={() => { dialog.current?.close(); choose('') }} />}
         </div>
       </div>
