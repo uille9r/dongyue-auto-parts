@@ -2,6 +2,8 @@ import Icon from './Icon'
 import type { NavigationProps } from '../navigation'
 import './Footer.css'
 
+const facebookPage = import.meta.env.VITE_FACEBOOK_PAGE_URL?.trim()
+
 export default function Footer({ onNavigate }: NavigationProps) {
   return (
     <footer className="site-footer">
@@ -20,6 +22,11 @@ export default function Footer({ onNavigate }: NavigationProps) {
             onNavigate('company')
           }}>About Us</a>
           <button type="button" onClick={() => onNavigate('quote')}>Request a Quote</button>
+          {facebookPage ? (
+            <a href={facebookPage} target="_blank" rel="noopener noreferrer">Facebook</a>
+          ) : (
+            <button type="button" disabled title="Company Facebook page coming soon">Facebook</button>
+          )}
           <a href="#top">Back to Top <span className="site-footer__up"><Icon name="down" /></span></a>
         </nav>
       </div>

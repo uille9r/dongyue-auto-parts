@@ -36,6 +36,8 @@
   text-underline-offset: 4px;
 }
 
+.site-footer__links button:disabled { opacity: .65; cursor: default; text-decoration: none; }
+
 .site-footer__up { transform: rotate(180deg); }
 
 @media (width < 700px) {
